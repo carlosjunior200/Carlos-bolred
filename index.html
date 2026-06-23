@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Carlos Bol Red</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1a0a2e;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Fredoka One', cursive;
+    touch-action: none;
+  }
+
+  #gameWrapper {
+    position: relative;
+    width: 480px;
+    height: 640px;
+    overflow: hidden;
+    border-radius: 20px;
+    box-shadow: 0 0 60px rgba(255, 80, 50, 0.5), 0 0 120px rgba(255, 80, 50, 0.2);
+  }
+
+  canvas {
+    display: block;
+    width: 480px;
+    height: 640px;
+    image-rendering: pixelated;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hud-lives { display: flex; gap: 4px; }
+  .heart { font-size: 22px; filter: drop-shadow(0 0 4px #ff4444); }
+  .heart.empty { filter: grayscale(1) opacity(0.4); }
+
+  .hud-stars {
+    font-size: 16px;
+    color: #FFD700;
+    text-shadow: 0 0 8px #FFD700;
+    letter-spacing: 1px;
+  }
+
+  #pauseBtn {
+    pointer-events: all;
+    background: rgba(255,255,255,0.15);
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 10px;
+    color: white;
+    font-size: 18px;
+    width: 36px; height: 36px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Touch controls */
+  #controls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 130px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px 20px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .ctrl-group {
+    display: flex;
+    gap: 10px;
+    pointer-events: all;
+  }
+
+  .ctrl-btn {
+    width: 58px; height: 58px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(4px);
+    color: white;
+    font-size: 24px;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none;
+    cursor: pointer;
+    transition: background 0.1s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ctrl-btn:active, .ctrl-btn.pressed {
+    background: rgba(255,100,50,0.45);
+    transform: scale(0.9);
+  }
+
+  #jumpBtn {
+    width: 72px; height: 72px;
+    background: rgba(255, 60, 30, 0.3);
+    border-color: rgba(255, 120, 80, 0.7);
+    font-size: 30px;
+  }
+
+  /* Overlay screens */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    background: rgba(15, 5, 30, 0.92);
+    backdrop-filter: blur(6px);
+    text-align: center;
+    padding: 30px;
+    gap: 16px;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .game-title {
+    font-size: 48px;
+    color: #FF4422;
+    text-shadow: 0 0 20px #FF4422, 0 4px 0 #8B0000;
+    line-height: 1;
+    letter-spacing: 2px;
+  }
+
+  .sub-title {
+    font-size: 18px;
+    color: #FFB86C;
+    text-shadow: 0 0 10px #FFB86C;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .big-ball {
+    font-size: 80px;
+    animation: bounceBall 0.6s infinite alternate ease-in-out;
+    filter: drop-shadow(0 10px 20px rgba(255,50,20,0.6));
+  }
+
+  @keyframes bounceBall {
+    from { transform: translateY(0) scaleX(1) scaleY(1); }
+    to   { transform: translateY(-20px) scaleX(0.95) scaleY(1.05); }
+  }
+
+  .overlay-btn {
+    background: linear-gradient(135deg, #FF4422, #FF7744);
+    border: none;
+    border-radius: 50px;
+    color: white;
+    font-family: 'Fredoka One', cursive;
+    font-size: 22px;
+    padding: 14px 48px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #8B1A00, 0 0 20px rgba(255,80,40,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+    letter-spacing: 1px;
+  }
+
+  .overlay-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 3px 0 #8B1A00;
+  }
+
+  .level-info {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,180,60,0.4);
+    border-radius: 16px;
+    padding: 10px 24px;
+    color: #FFD700;
+    font-size: 20px;
+    text-shadow: 0 0 8px #FFD700;
+  }
+
+  .score-display {
+    color: #aaffaa;
+    font-size: 18px;
+    text-shadow: 0 0 8px #00ff88;
+  }
+
+  #levelSelectGrid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .level-cell {
+    background: rgba(255,255,255,0.08);
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 10px 6px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    color: white;
+    font-size: 15px;
+  }
+
+  .level-cell:hover { background: rgba(255,100,50,0.3); transform: scale(1.05); }
+  .level-cell.locked { opacity: 0.35; cursor: default; }
+  .level-cell.locked:hover { transform: none; background: rgba(255,255,255,0.08); }
+  .level-cell .lc-num { font-size: 20px; color: #FFD700; }
+  .level-cell .lc-stars { font-size: 12px; color: #888; }
+  .level-cell.completed .lc-stars { color: #FFD700; }
+
+  #msgBanner {
+    position: absolute;
+    top: 60px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.75);
+    border-radius: 20px;
+    padding: 8px 20px;
+    color: #FFD700;
+    font-size: 20px;
+    pointer-events: none;
+    z-index: 15;
+    opacity: 0;
+    transition: opacity 0.3s;
+    white-space: nowrap;
+  }
+
+  #msgBanner.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="gameWrapper">
+  <canvas id="gameCanvas" width="480" height="640"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-lives" id="livesDisplay"></div>
+    <div class="hud-stars" id="starsDisplay">⭐ 0/3</div>
+    <button id="pauseBtn">⏸</button>
+  </div>
+
+  <!-- Message banner -->
+  <div id="msgBanner" id="msgBanner"></div>
+
+  <!-- Touch Controls -->
+  <div id="controls">
+    <div class="ctrl-group">
+      <div class="ctrl-btn" id="btnLeft">◀</div>
+      <div class="ctrl-btn" id="btnRight">▶</div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-btn" id="jumpBtn">🔴</div>
+    </div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="overlay" id="startScreen">
+    <div class="big-ball">🔴</div>
+    <div class="game-title">Carlos</div>
+    <div class="game-title" style="font-size:36px; margin-top:-12px;">Bol Red</div>
+    <div class="sub-title">A aventura começa!</div>
+    <button class="overlay-btn" onclick="showLevelSelect()">🎮 Jogar</button>
+  </div>
+
+  <!-- LEVEL SELECT -->
+  <div class="overlay hidden" id="levelSelectScreen">
+    <div class="game-title" style="font-size:32px">Selecione o Nível</div>
+    <div id="levelSelectGrid"></div>
+    <button class="overlay-btn" style="font-size:16px; padding:10px 28px; margin-top:8px" onclick="showStart()">← Voltar</button>
+  </div>
+
+  <!-- PAUSE SCREEN -->
+  <div class="overlay hidden" id="pauseScreen">
+    <div class="game-title" style="font-size:36px">⏸ Pausa</div>
+    <button class="overlay-btn" onclick="resumeGame()">▶ Continuar</button>
+    <button class="overlay-btn" style="background: linear-gradient(135deg,#445,#667); box-shadow: 0 6px 0 #223" onclick="showLevelSelect()">📋 Níveis</button>
+  </div>
+
+  <!-- WIN SCREEN -->
+  <div class="overlay hidden" id="winScreen">
+    <div style="font-size:60px; animation: bounceBall 0.5s infinite alternate">🏆</div>
+    <div class="game-title" style="font-size:34px">Fase Completa!</div>
+    <div id="winStars" style="font-size:36px; letter-spacing:6px">⭐⭐⭐</div>
+    <div class="level-info" id="winLevelInfo">Nível 1</div>
+    <div class="score-display" id="winScore"></div>
+    <button class="overlay-btn" onclick="nextLevel()">Próxima Fase ▶</button>
+    <button class="overlay-btn" style="font-size:16px; padding:10px 28px; background:linear-gradient(135deg,#445,#667); box-shadow:0 6px 0 #223" onclick="showLevelSelect()">📋 Níveis</button>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div class="overlay hidden" id="gameOverScreen">
+    <div style="font-size:60px">💀</div>
+    <div class="game-title" style="font-size:36px; color:#FF6666">Game Over</div>
+    <div class="level-info" id="goLevelInfo"></div>
+    <button class="overlay-btn" onclick="retryLevel()">🔄 Tentar Novamente</button>
+    <button class="overlay-btn" style="font-size:16px; padding:10px 28px; background:linear-gradient(135deg,#445,#667); box-shadow:0 6px 0 #223" onclick="showLevelSelect()">📋 Níveis</button>
+  </div>
+</div>
+
+<script>
+// =============================================
+//  CARLOS BOL RED — Complete Game Engine
+// =============================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 480, H = 640;
+
+// ---- Audio Engine (Web Audio API) -----------
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, type, duration, vol=0.3, detune=0) {
+  try {
+    const ac = getAudio();
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = type; osc.frequency.value = freq;
+    if (detune) osc.detune.value = detune;
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+    osc.start(); osc.stop(ac.currentTime + duration);
+  } catch(e) {}
+}
+
+function sfxJump()    { playTone(380, 'sine', 0.18, 0.25); playTone(520, 'sine', 0.12, 0.15); }
+function sfxLand()    { playTone(120, 'triangle', 0.1, 0.2); }
+function sfxCoin()    { playTone(900, 'sine', 0.12, 0.2); playTone(1200,'sine', 0.08, 0.1); }
+function sfxHurt()    { playTone(120,'sawtooth',0.3,0.4); playTone(80,'square',0.25,0.3); }
+function sfxDie()     { [200,160,120,80].forEach((f,i)=>setTimeout(()=>playTone(f,'sawtooth',0.2,0.35),i*80)); }
+function sfxWin()     { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,'sine',0.3,0.3),i*120)); }
+function sfxCheckpt() { playTone(660,'sine',0.2,0.25); playTone(880,'sine',0.15,0.2); }
+function sfxEnemyKill(){ playTone(200,'square',0.15,0.3); playTone(150,'square',0.1,0.2); }
+function sfxBox()     { playTone(150,'triangle',0.12,0.25); }
+function sfxSpring()  { playTone(440,'sine',0.08,0.2); playTone(660,'sine',0.12,0.15); }
+
+// Background music loop
+let musicInterval = null;
+const MUSIC_THEMES = [
+  [[330,0.04],[392,0.04],[523,0.04],[659,0.04],[523,0.04],[392,0.04]],   // Forest
+  [[220,0.04],[293,0.04],[370,0.04],[440,0.04],[370,0.04],[293,0.04]],   // Factory
+  [[415,0.04],[554,0.04],[698,0.04],[831,0.04],[698,0.04],[554,0.04]],   // Crystal
+];
+let musicNoteIdx = 0;
+let currentTheme = 0;
+
+function startMusic(theme=0) {
+  stopMusic();
+  currentTheme = theme;
+  musicNoteIdx = 0;
+  musicInterval = setInterval(()=>{
+    const notes = MUSIC_THEMES[currentTheme];
+    const [f, d] = notes[musicNoteIdx % notes.length];
+    playTone(f, 'triangle', d * 4, 0.08);
+    musicNoteIdx++;
+  }, 180);
+}
+function stopMusic() { if(musicInterval) { clearInterval(musicInterval); musicInterval=null; } }
+
+// ---- Haptic Feedback -------------------------
+function vibrate(pattern) {
+  try { if(navigator.vibrate) navigator.vibrate(pattern); } catch(e) {}
+}
+function vibrateLight()  { vibrate(20); }
+function vibrateMedium() { vibrate(40); }
+function vibrateHeavy()  { vibrate([80, 30, 80]); }
+
+// ---- Game State ------------------------------
+let state = 'start'; // start | game | pause | win | gameover | levelselect
+let currentLevel = 0;
+let lives = 3;
+let starsCollected = 0;
+let totalStars = 0;
+let keys = {};
+let touchLeft = false, touchRight = false, touchJump = false;
+let jumpPressed = false;
+let prevJumpPressed = false;
+let score = 0;
+
+// Progress tracking
+let levelProgress = JSON.parse(localStorage.getItem('carlosbolred_progress') || '{}');
+function saveProgress(lvl, stars) {
+  if (!levelProgress[lvl] || levelProgress[lvl] < stars) {
+    levelProgress[lvl] = stars;
+    localStorage.setItem('carlosbolred_progress', JSON.stringify(levelProgress));
+  }
+}
+
+// ---- Camera ----------------------------------
+let camX = 0, camY = 0;
+
+// ---- Player ----------------------------------
+const GRAVITY = 0.55;
+const JUMP_FORCE = -13;
+const MOVE_SPEED = 4.5;
+const FRICTION = 0.82;
+
+let player = {};
+function resetPlayer(spawnX, spawnY) {
+  player = {
+    x: spawnX, y: spawnY,
+    vx: 0, vy: 0,
+    w: 32, h: 32,
+    onGround: false,
+    alive: true,
+    squashX: 1, squashY: 1,  // squash & stretch
+    rotation: 0,
+    invincible: 0,
+    checkpointX: spawnX, checkpointY: spawnY,
+    faceDir: 1,
+    jumpCount: 0,
+  };
+}
+
+// ---- Level Definitions -----------------------
+// Each level: { name, world, bgColor, groundColor, platforms[], enemies[], stars[], boxes[], springs[], spikes[], doors[], finish, spawn }
+// Tile-based approach: entities defined as pixel coords
+
+function makePlatform(x,y,w,h,type='solid',moveX=0,moveY=0,range=0,speed=0) {
+  return {x,y,w,h,type,ox:x,oy:y,moveX,moveY,range,speed,t:Math.random()*100,color:null};
+}
+function makeEnemy(x,y,w=28,h=28,range=80,speed=1.2) {
+  return {x,y,w,h,ox:x,oy:y,range,speed,dir:1,alive:true,vx:0,vy:0,onGround:false};
+}
+function makeStar(x,y) { return {x,y,w:20,h:20,collected:false,anim:Math.random()*6.28}; }
+function makeSpike(x,y,w=32,h=16,dir='up') { return {x,y,w,h,dir}; }
+function makeBox(x,y,w=32,h=32) { return {x,y,w,h,vx:0,vy:0,onGround:false,pushed:false}; }
+function makeSpring(x,y,w=32,h=20) { return {x,y,w,h,bouncing:0}; }
+function makeCheckpoint(x,y) { return {x,y,w:20,h:40,activated:false}; }
+
+const LEVELS = [
+  // ==== LEVEL 1 - Tutorial ====
+  {
+    name: "Floresta Verde", world: 0,
+    bg: ['#87CEEB','#98D8C8'],
+    platforms: [
+      makePlatform(0,600,480,40),
+      makePlatform(200,500,120,16),
+      makePlatform(380,420,100,16),
+      makePlatform(100,360,80,16),
+      makePlatform(280,300,120,16),
+      makePlatform(450,240,80,16),
+      makePlatform(600,480,160,16),
+      makePlatform(800,360,120,16),
+      makePlatform(960,440,200,40),
+      makePlatform(1100,320,100,16),
+      makePlatform(1260,400,200,40),
+    ],
+    enemies: [
+      makeEnemy(600,452,28,28,80,1.2),
+      makeEnemy(820,332,28,28,60,1.4),
+    ],
+    stars: [makeStar(250,470), makeStar(430,200), makeStar(1080,290)],
+    boxes: [],
+    springs: [makeSpring(160,568)],
+    spikes: [makeSpike(700,584,64,16)],
+    checkpoints: [makeCheckpoint(860,320)],
+    finish: {x:1320,y:350,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1400,
+  },
+
+  // ==== LEVEL 2 ====
+  {
+    name: "Colinas Saltitantes", world: 0,
+    bg: ['#5BA3DC','#82C49E'],
+    platforms: [
+      makePlatform(0,600,300,40),
+      makePlatform(340,540,80,16,'solid',1,0,120,1.5),
+      makePlatform(500,480,100,16),
+      makePlatform(650,420,80,16,'solid',0,1,60,1.2),
+      makePlatform(800,360,120,16),
+      makePlatform(980,500,80,16),
+      makePlatform(1080,400,100,16),
+      makePlatform(1220,480,80,16),
+      makePlatform(1360,360,100,16),
+      makePlatform(1500,440,200,40),
+    ],
+    enemies: [
+      makeEnemy(510,452,28,28,80,1.4),
+      makeEnemy(810,332,28,28,100,1.6),
+      makeEnemy(1100,372,28,28,80,1.2),
+    ],
+    stars: [makeStar(400,510), makeStar(850,330), makeStar(1370,330)],
+    boxes: [makeBox(990,468)],
+    springs: [makeSpring(650,444)],
+    spikes: [makeSpike(580,584,48,16), makeSpike(1240,584,48,16)],
+    checkpoints: [makeCheckpoint(960,460)],
+    finish: {x:1560,y:390,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1650,
+  },
+
+  // ==== LEVEL 3 ====
+  {
+    name: "Fábrica de Peças", world: 1,
+    bg: ['#2a2a3e','#3a3a52'],
+    platforms: [
+      makePlatform(0,600,200,40),
+      makePlatform(250,550,80,16),
+      makePlatform(380,480,100,16),
+      makePlatform(530,540,80,16,'solid',1,0,100,2),
+      makePlatform(680,440,80,16),
+      makePlatform(800,380,80,16,'solid',0,1,80,1.5),
+      makePlatform(950,320,120,16),
+      makePlatform(1120,400,80,16,'solid',1,0,140,2),
+      makePlatform(1300,340,80,16),
+      makePlatform(1440,420,80,16,'solid',0,1,100,1.8),
+      makePlatform(1580,360,80,16),
+      makePlatform(1700,440,200,40),
+    ],
+    enemies: [
+      makeEnemy(390,452,28,28,80,1.8),
+      makeEnemy(960,292,28,28,100,2),
+      makeEnemy(1320,312,28,28,80,1.8),
+      makeEnemy(1590,332,28,28,80,2),
+    ],
+    stars: [makeStar(400,450), makeStar(1000,290), makeStar(1600,330)],
+    boxes: [makeBox(280,518), makeBox(700,408)],
+    springs: [],
+    spikes: [
+      makeSpike(450,584,80,16),
+      makeSpike(900,584,80,16),
+      makeSpike(1380,584,80,16),
+    ],
+    checkpoints: [makeCheckpoint(950,280)],
+    finish: {x:1760,y:390,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1850,
+  },
+
+  // ==== LEVEL 4 ====
+  {
+    name: "Cavernas de Cristal", world: 2,
+    bg: ['#0d0d2b','#1a1a4e'],
+    platforms: [
+      makePlatform(0,600,160,40),
+      makePlatform(200,540,60,16),
+      makePlatform(310,480,60,16),
+      makePlatform(420,420,60,16),
+      makePlatform(540,540,60,16),
+      makePlatform(650,480,60,16),
+      makePlatform(760,420,60,16),
+      makePlatform(860,480,60,16,'solid',0,1,80,2),
+      makePlatform(960,360,60,16),
+      makePlatform(1060,300,60,16),
+      makePlatform(1160,360,60,16,'solid',1,0,100,2.5),
+      makePlatform(1300,420,60,16),
+      makePlatform(1400,360,60,16),
+      makePlatform(1500,300,60,16),
+      makePlatform(1620,380,200,40),
+    ],
+    enemies: [
+      makeEnemy(320,452,28,28,40,2),
+      makeEnemy(760,392,28,28,40,2),
+      makeEnemy(1060,272,28,28,40,2.5),
+      makeEnemy(1310,392,28,28,40,2),
+      makeEnemy(1510,272,28,28,40,2.5),
+    ],
+    stars: [makeStar(540,510), makeStar(960,330), makeStar(1500,270)],
+    boxes: [],
+    springs: [makeSpring(210,508), makeSpring(650,448)],
+    spikes: [
+      makeSpike(280,584,40,16),
+      makeSpike(500,584,40,16),
+      makeSpike(720,584,40,16),
+      makeSpike(1100,584,60,16),
+    ],
+    checkpoints: [makeCheckpoint(1000,320)],
+    finish: {x:1680,y:330,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1800,
+  },
+
+  // ==== LEVEL 5 ====
+  {
+    name: "Pico Gelado", world: 2,
+    bg: ['#c8e8ff','#e8f4ff'],
+    platforms: [
+      makePlatform(0,600,120,40),
+      makePlatform(160,560,80,12),
+      makePlatform(290,500,80,12),
+      makePlatform(420,440,80,12,'solid',1,0,160,2.5),
+      makePlatform(600,480,60,12),
+      makePlatform(710,420,60,12,'solid',0,1,100,2),
+      makePlatform(820,360,60,12),
+      makePlatform(940,300,60,12),
+      makePlatform(1060,360,60,12,'solid',1,0,120,3),
+      makePlatform(1200,440,60,12),
+      makePlatform(1320,380,60,12),
+      makePlatform(1440,320,60,12,'solid',0,1,120,2.5),
+      makePlatform(1560,260,60,12),
+      makePlatform(1680,200,60,12),
+      makePlatform(1780,280,200,40),
+    ],
+    enemies: [
+      makeEnemy(300,472,28,28,60,2.2),
+      makeEnemy(720,392,28,28,60,2.5),
+      makeEnemy(840,332,28,28,40,2.8),
+      makeEnemy(1210,412,28,28,40,2.5),
+      makeEnemy(1450,252,28,28,40,3),
+      makeEnemy(1690,172,28,28,40,2.8),
+    ],
+    stars: [makeStar(710,450), makeStar(1060,330), makeStar(1680,170)],
+    boxes: [makeBox(600,448), makeBox(940,268)],
+    springs: [makeSpring(165,528)],
+    spikes: [
+      makeSpike(200,584,40,16),
+      makeSpike(400,584,80,16),
+      makeSpike(700,584,80,16),
+      makeSpike(1100,584,80,16),
+      makeSpike(1500,584,80,16),
+    ],
+    checkpoints: [makeCheckpoint(1000,260)],
+    finish: {x:1840,y:230,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1950,
+  },
+
+  // ==== LEVEL 6 ====
+  {
+    name: "Templo Amaldiçoado", world: 1,
+    bg: ['#1a0a00','#2a1200'],
+    platforms: [
+      makePlatform(0,600,120,40),
+      makePlatform(160,540,60,12,'solid',0,1,80,1.8),
+      makePlatform(280,480,80,12),
+      makePlatform(400,420,60,12,'solid',1,0,120,2.5),
+      makePlatform(560,360,60,12,'solid',0,1,120,2.5),
+      makePlatform(680,420,60,12),
+      makePlatform(800,360,60,12,'solid',1,0,100,3),
+      makePlatform(960,300,80,12),
+      makePlatform(1100,240,60,12,'solid',0,1,100,3),
+      makePlatform(1240,300,80,12),
+      makePlatform(1380,360,60,12,'solid',1,0,140,2.5),
+      makePlatform(1540,300,60,12),
+      makePlatform(1660,240,60,12),
+      makePlatform(1760,180,200,40),
+    ],
+    enemies: [
+      makeEnemy(290,452,28,28,60,2.2),
+      makeEnemy(690,392,28,28,60,2.8),
+      makeEnemy(960,272,28,28,80,2.5),
+      makeEnemy(1250,272,28,28,80,3),
+      makeEnemy(1550,272,28,28,60,3),
+      makeEnemy(1665,212,28,28,40,2.5),
+    ],
+    stars: [makeStar(420,390), makeStar(1100,210), makeStar(1660,210)],
+    boxes: [makeBox(280,448), makeBox(1000,268)],
+    springs: [],
+    spikes: [
+      makeSpike(160,584,100,16),
+      makeSpike(460,584,100,16),
+      makeSpike(750,584,100,16),
+      makeSpike(1050,584,100,16),
+      makeSpike(1350,584,100,16),
+    ],
+    checkpoints: [makeCheckpoint(960,260)],
+    finish: {x:1820,y:130,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 1950,
+  },
+
+  // ==== LEVEL 7 - BOSS-LIKE ====
+  {
+    name: "Fortaleza Final", world: 1,
+    bg: ['#0d0005','#1a000a'],
+    platforms: [
+      makePlatform(0,600,100,40),
+      makePlatform(150,560,50,12,'solid',0,1,100,2.5),
+      makePlatform(260,500,50,12,'solid',1,0,100,3),
+      makePlatform(380,440,50,12,'solid',0,1,100,3.5),
+      makePlatform(490,380,50,12,'solid',1,0,100,3),
+      makePlatform(610,320,50,12),
+      makePlatform(710,260,50,12,'solid',0,1,120,3),
+      makePlatform(820,200,50,12),
+      makePlatform(940,260,50,12,'solid',1,0,120,3.5),
+      makePlatform(1060,320,50,12),
+      makePlatform(1180,260,50,12,'solid',0,1,120,3),
+      makePlatform(1300,200,50,12),
+      makePlatform(1420,260,50,12,'solid',1,0,100,3.5),
+      makePlatform(1540,200,50,12),
+      makePlatform(1640,260,50,12),
+      makePlatform(1740,200,50,12),
+      makePlatform(1840,140,200,40),
+    ],
+    enemies: [
+      makeEnemy(260,472,28,28,40,3),
+      makeEnemy(495,352,28,28,40,3.2),
+      makeEnemy(720,232,28,28,40,3.5),
+      makeEnemy(945,232,28,28,40,3.5),
+      makeEnemy(1185,232,28,28,40,3.5),
+      makeEnemy(1310,172,28,28,40,3.8),
+      makeEnemy(1545,172,28,28,40,4),
+      makeEnemy(1755,172,28,28,40,4),
+    ],
+    stars: [makeStar(620,290), makeStar(1065,290), makeStar(1745,170)],
+    boxes: [makeBox(380,408), makeBox(820,168), makeBox(1300,168)],
+    springs: [makeSpring(155,528)],
+    spikes: [
+      makePlatform && makeSpike(100,584,120,16),
+      makeSpike(340,584,80,16),
+      makeSpike(550,584,80,16),
+      makeSpike(760,584,80,16),
+      makeSpike(970,584,80,16),
+      makeSpike(1180,584,80,16),
+      makeSpike(1390,584,80,16),
+      makeSpike(1600,584,80,16),
+    ],
+    checkpoints: [makeCheckpoint(820,160)],
+    finish: {x:1900,y:90,w:30,h:50},
+    spawn: {x:40,y:550},
+    levelW: 2050,
+  },
+
+  // ==== LEVEL 8 ====
+  {
+    name: "Abismo Infinito", world: 2,
+    bg: ['#000010','#000820'],
+    platforms: [
+      makePlatform(0,580,80,20),
+      makePlatform(120,540,60,12,'solid',0,1,120,2),
+      makePlatform(240,500,60,12,'solid',1,0,100,2.5),
+      makePlatform(360,460,60,12,'solid',0,1,140,3),
+      makePlatform(490,420,60,12),
+      makePlatform(600,380,60,12,'solid',1,0,100,3),
+      makePlatform(720,340,60,12,'solid',0,1,100,3.5),
+      makePlatform(840,300,60,12),
+      makePlatform(960,340,60,12,'solid',1,0,120,3.5),
+      makePlatform(1080,300,60,12,'solid',0,1,100,3),
+      makePlatform(1200,260,60,12),
+      makePlatform(1320,220,60,12,'solid',1,0,120,3.5),
+      makePlatform(1440,180,60,12),
+      makePlatform(1560,220,60,12,'solid',0,1,100,4),
+      makePlatform(1680,160,60,12),
+      makePlatform(1800,100,60,12),
+      makePlatform(1900,60,200,40),
+    ],
+    enemies: [
+      makeEnemy(250,472,28,28,40,3),
+      makeEnemy(495,392,28,28,40,3.2),
+      makeEnemy(725,312,28,28,40,3.5),
+      makeEnemy(845,272,28,28,40,3.8),
+      makeEnemy(1085,272,28,28,40,3.5),
+      makeEnemy(1205,232,28,28,40,4),
+      makeEnemy(1445,152,28,28,40,4),
+      makeEnemy(1685,132,28,28,40,4.5),
+      makeEnemy(1810,72,28,28,40,4.5),
+    ],
+    stars: [makeStar(490,390), makeStar(1080,270), makeStar(1800,70)],
+    boxes: [makeBox(730,308), makeBox(1440,148)],
+    springs: [],
+    spikes: [
+      makeSpike(80,584,300,16),
+      makeSpike(490,584,200,16),
+      makeSpike(840,584,200,16),
+      makeSpike(1200,584,200,16),
+      makeSpike(1600,584,200,16),
+    ],
+    checkpoints: [makeCheckpoint(1000,260)],
+    finish: {x:1960,y:10,w:30,h:50},
+    spawn: {x:20,y:530},
+    levelW: 2100,
+  },
+];
+
+const TOTAL_LEVELS = LEVELS.length;
+
+// ---- Current level objects (live copies) ------
+let lvlPlatforms = [], lvlEnemies = [], lvlStars = [], lvlBoxes = [];
+let lvlSprings = [], lvlSpikes = [], lvlCheckpoints = [], lvlFinish = {};
+let lvlW = 480;
+
+function loadLevel(idx) {
+  const L = LEVELS[idx];
+  // Deep copy everything
+  lvlPlatforms  = L.platforms.map(p => ({...p, ox:p.x, oy:p.y, t:Math.random()*100}));
+  lvlEnemies    = L.enemies.map(e => ({...e, ox:e.x, alive:true}));
+  lvlStars      = L.stars.map(s => ({...s, collected:false}));
+  lvlBoxes      = L.boxes.map(b => ({...b, vx:0, vy:0, onGround:false}));
+  lvlSprings    = L.springs.map(s => ({...s, bouncing:0}));
+  lvlSpikes     = L.spikes.map(s => ({...s}));
+  lvlCheckpoints= L.checkpoints.map(c => ({...c, activated:false}));
+  lvlFinish     = {...L.finish};
+  lvlW          = L.levelW;
+  starsCollected = 0;
+  totalStars     = lvlStars.length;
+  resetPlayer(L.spawn.x, L.spawn.y);
+  camX = 0; camY = 0;
+  updateHUD();
+  startMusic(L.world);
+}
+
+// ---- Collision helpers -------------------------
+function rects(a,b){ return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y; }
+function resolveAABB(obj, plat) {
+  const ox = obj.x + obj.w/2, oy = obj.y + obj.h/2;
+  const px = plat.x + plat.w/2, py = plat.y + plat.h/2;
+  const dx = ox - px, dy = oy - py;
+  const hw = (obj.w + plat.w)/2, hh = (obj.h + plat.h)/2;
+  if (Math.abs(dx)/hw > Math.abs(dy)/hh) {
+    // horizontal
+    if (dx > 0) { obj.x = plat.x + plat.w; obj.vx = Math.max(0, obj.vx); }
+    else         { obj.x = plat.x - obj.w;  obj.vx = Math.min(0, obj.vx); }
+  } else {
+    // vertical
+    if (dy > 0) { obj.y = plat.y + plat.h; obj.vy = Math.max(0, obj.vy); }
+    else {
+      obj.y = plat.y - obj.h;
+      if (obj.vy > 0) obj.vy = 0;
+      obj.onGround = true;
+    }
+  }
+}
+
+// ---- AABB player vs platforms ----------------
+function collidePlatforms(obj) {
+  obj.onGround = false;
+  for (const p of lvlPlatforms) {
+    if (rects(obj, p)) resolveAABB(obj, p);
+  }
+}
+
+// ---- Update moving platforms ------------------
+function updatePlatforms(dt) {
+  for (const p of lvlPlatforms) {
+    if (p.type !== 'solid' || (p.moveX === 0 && p.moveY === 0)) continue;
+    p.t += dt * p.speed * 0.016;
+    if (p.moveX !== 0) {
+      p.x = p.ox + Math.sin(p.t) * p.range * 0.5 * p.moveX;
+    }
+    if (p.moveY !== 0) {
+      p.y = p.oy + Math.sin(p.t) * p.range * 0.5 * p.moveY;
+    }
+  }
+}
+
+// ---- Player update ----------------------------
+let lastTime = 0;
+
+function updatePlayer(dt) {
+  if (!player.alive) return;
+
+  // Input
+  const goLeft  = keys['ArrowLeft']  || keys['a'] || touchLeft;
+  const goRight = keys['ArrowRight'] || keys['d'] || touchRight;
+  const doJump  = (keys[' '] || keys['ArrowUp'] || keys['w'] || touchJump) && !prevJumpPressed;
+  prevJumpPressed = keys[' '] || keys['ArrowUp'] || keys['w'] || touchJump;
+
+  if (goLeft)  { player.vx -= 1.2; player.faceDir = -1; }
+  if (goRight) { player.vx += 1.2; player.faceDir = 1; }
+  player.vx *= FRICTION;
+  player.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED, player.vx));
+
+  // Jump
+  if (doJump && (player.onGround || player.jumpCount < 2)) {
+    player.vy = JUMP_FORCE;
+    player.jumpCount++;
+    player.squashX = 0.7; player.squashY = 1.3;
+    sfxJump(); vibrateLight();
+  }
+
+  // Gravity
+  player.vy += GRAVITY;
+  player.vy = Math.min(player.vy, 18);
+
+  // Move
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Clamp to level width
+  if (player.x < 0) { player.x = 0; player.vx = 0; }
+  if (player.x + player.w > lvlW) { player.x = lvlW - player.w; player.vx = 0; }
+
+  const wasOnGround = player.onGround;
+  player.onGround = false;
+
+  collidePlatforms(player);
+
+  // Land
+  if (!wasOnGround && player.onGround) {
+    player.jumpCount = 0;
+    player.squashX = 1.3; player.squashY = 0.7;
+    sfxLand(); vibrateLight();
+  }
+
+  // Squash/Stretch recovery
+  player.squashX += (1 - player.squashX) * 0.25;
+  player.squashY += (1 - player.squashY) * 0.25;
+
+  // Rotation based on velocity
+  player.rotation += player.vx * 0.07;
+
+  // Invincibility frames
+  if (player.invincible > 0) player.invincible -= dt;
+
+  // Fall death
+  if (player.y > H + 100) die();
+
+  // Boxes
+  for (const box of lvlBoxes) {
+    if (!rects(player, box)) continue;
+    const ox = (player.x+player.w/2) - (box.x+box.w/2);
+    const oy = (player.y+player.h/2) - (box.y+box.h/2);
+    const hw = (player.w+box.w)/2, hh = (player.h+box.h)/2;
+    if (Math.abs(ox)/hw > Math.abs(oy)/hh) {
+      // push box horizontally
+      box.vx += ox > 0 ? 3 : -3;
+      if (ox > 0) { player.x = box.x - player.w; }
+      else { player.x = box.x + box.w; }
+      player.vx *= 0.2;
+      sfxBox(); vibrateMedium();
+    } else if (oy < 0) {
+      // land on box
+      player.y = box.y - player.h;
+      player.vy = 0; player.onGround = true; player.jumpCount = 0;
+    }
+  }
+
+  // Stars
+  for (const s of lvlStars) {
+    if (s.collected) continue;
+    if (rects(player, {x:s.x-10,y:s.y-10,w:s.w,h:s.h})) {
+      s.collected = true; starsCollected++;
+      sfxCoin(); vibrateLight();
+      showBanner('⭐ Estrela coletada!');
+      updateHUD();
+    }
+  }
+
+  // Springs
+  for (const sp of lvlSprings) {
+    if (rects(player, sp) && player.vy > 0) {
+      player.vy = JUMP_FORCE * 1.5;
+      sp.bouncing = 0.3;
+      sfxSpring(); vibrateMedium();
+    }
+  }
+
+  // Spikes
+  for (const spk of lvlSpikes) {
+    if (rects(player, {x:spk.x,y:spk.y,w:spk.w,h:spk.h-4})) {
+      takeDamage();
+    }
+  }
+
+  // Checkpoints
+  for (const cp of lvlCheckpoints) {
+    if (!cp.activated && rects(player, {x:cp.x,y:cp.y,w:cp.w,h:cp.h})) {
+      cp.activated = true;
+      player.checkpointX = cp.x; player.checkpointY = cp.y - player.h;
+      sfxCheckpt(); vibrateLight();
+      showBanner('🚩 Checkpoint!');
+    }
+  }
+
+  // Enemies
+  for (const e of lvlEnemies) {
+    if (!e.alive) continue;
+    if (!rects(player, e)) continue;
+    // stomp?
+    const playerBottom = player.y + player.h;
+    const enemyTop = e.y;
+    if (playerBottom < e.y + e.h/2 && player.vy > 0) {
+      e.alive = false;
+      player.vy = JUMP_FORCE * 0.65;
+      sfxEnemyKill(); vibrateMedium();
+      showBanner('👊 Inimigo derrotado!');
+    } else {
+      takeDamage();
+    }
+  }
+
+  // Finish
+  if (rects(player, lvlFinish)) {
+    winLevel();
+  }
+
+  // Camera
+  camX = player.x - W/2 + player.w/2;
+  camX = Math.max(0, Math.min(lvlW - W, camX));
+}
+
+// ---- Box physics ------------------------------
+function updateBoxes(dt) {
+  for (const box of lvlBoxes) {
+    box.vy += GRAVITY * 0.9;
+    box.vx *= 0.75;
+    box.vy = Math.min(box.vy, 18);
+    box.x += box.vx;
+    box.y += box.vy;
+    if (box.x < 0) { box.x = 0; box.vx = 0; }
+    if (box.x + box.w > lvlW) { box.x = lvlW - box.w; box.vx = 0; }
+    box.onGround = false;
+    collidePlatforms(box);
+    // box vs box
+    for (const b2 of lvlBoxes) {
+      if (b2 === box) continue;
+      if (rects(box, b2)) resolveAABB(box, b2);
+    }
+  }
+}
+
+// ---- Enemy AI ---------------------------------
+function updateEnemies(dt) {
+  for (const e of lvlEnemies) {
+    if (!e.alive) continue;
+    e.x += e.dir * e.speed;
+    if (Math.abs(e.x - e.ox) > e.range) e.dir *= -1;
+    // keep them grounded (simple)
+    e.vy = (e.vy || 0) + GRAVITY;
+    e.y += e.vy;
+    e.onGround = false;
+    collidePlatforms(e);
+    if (e.onGround) e.vy = 0;
+  }
+}
+
+// ---- Damage -----------------------------------
+function takeDamage() {
+  if (player.invincible > 0) return;
+  player.invincible = 90;
+  lives--;
+  sfxHurt(); vibrateHeavy();
+  updateHUD();
+  if (lives <= 0) { die(); }
+  else showBanner('💥 Tomou dano!');
+}
+
+function die() {
+  player.alive = false;
+  sfxDie(); vibrateHeavy();
+  stopMusic();
+  if (lives <= 0) {
+    setTimeout(()=>{ showOverlay('gameOverScreen'); }, 800);
+    document.getElementById('goLevelInfo').textContent = `Nível ${currentLevel+1}: ${LEVELS[currentLevel].name}`;
+  } else {
+    // Respawn at checkpoint
+    setTimeout(()=>{
+      resetPlayer(player.checkpointX, player.checkpointY);
+      startMusic(LEVELS[currentLevel].world);
+    }, 600);
+  }
+}
+
+// ---- Win ----------------------------------------
+function winLevel() {
+  if (state === 'win') return;
+  state = 'win';
+  sfxWin(); vibrateHeavy();
+  stopMusic();
+  const stars = starsCollected;
+  saveProgress(currentLevel, stars);
+  document.getElementById('winLevelInfo').textContent = `Nível ${currentLevel+1}: ${LEVELS[currentLevel].name}`;
+  const starStr = '⭐'.repeat(stars) + '☆'.repeat(3-stars);
+  document.getElementById('winStars').textContent = starStr;
+  document.getElementById('winScore').textContent = `Estrelas: ${stars}/3`;
+  showOverlay('winScreen');
+}
+
+// ---- HUD ----------------------------------------
+function updateHUD() {
+  const el = document.getElementById('livesDisplay');
+  el.innerHTML = '';
+  for (let i=0;i<3;i++) {
+    const h = document.createElement('span');
+    h.className = 'heart' + (i >= lives ? ' empty' : '');
+    h.textContent = '❤️';
+    el.appendChild(h);
+  }
+  document.getElementById('starsDisplay').textContent = `⭐ ${starsCollected}/${totalStars}`;
+}
+
+// ---- Overlays -----------------------------------
+function showOverlay(id) {
+  const ids = ['startScreen','levelSelectScreen','pauseScreen','winScreen','gameOverScreen'];
+  ids.forEach(i => document.getElementById(i).classList.add('hidden'));
+  if (id) document.getElementById(id).classList.remove('hidden');
+}
+function hideAllOverlays() { showOverlay(null); }
+
+// ---- Message Banner ---------------------------
+let bannerTimeout = null;
+function showBanner(msg) {
+  const el = document.getElementById('msgBanner');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(()=> el.classList.remove('show'), 1500);
+}
+
+// ---- Screen functions -------------------------
+function showStart() { stopMusic(); state='start'; showOverlay('startScreen'); }
+
+function showLevelSelect() {
+  stopMusic(); state='levelselect';
+  showOverlay('levelSelectScreen');
+  buildLevelGrid();
+}
+
+function buildLevelGrid() {
+  const grid = document.getElementById('levelSelectGrid');
+  grid.innerHTML = '';
+  LEVELS.forEach((L,i) => {
+    const unlocked = i===0 || levelProgress[i-1] !== undefined;
+    const prog = levelProgress[i];
+    const div = document.createElement('div');
+    div.className = 'level-cell' + (unlocked?'':' locked') + (prog!==undefined?' completed':'');
+    div.innerHTML = `<div class="lc-num">${i+1}</div>
+      <div style="font-size:11px;color:#ccc;margin:2px 0">${L.name}</div>
+      <div class="lc-stars">${prog!==undefined?'⭐'.repeat(prog)+'☆'.repeat(3-prog):'☆☆☆'}</div>`;
+    if (unlocked) div.onclick = () => startLevel(i);
+    grid.appendChild(div);
+  });
+}
+
+function startLevel(idx) {
+  currentLevel = idx;
+  lives = 3;
+  state = 'game';
+  hideAllOverlays();
+  loadLevel(idx);
+  updateHUD();
+}
+
+function nextLevel() {
+  if (currentLevel + 1 < TOTAL_LEVELS) startLevel(currentLevel + 1);
+  else showLevelSelect();
+}
+
+function retryLevel() { startLevel(currentLevel); }
+
+function resumeGame() {
+  state = 'game';
+  hideAllOverlays();
+  startMusic(LEVELS[currentLevel].world);
+}
+
+// ---- Pause ------------------------------------
+document.getElementById('pauseBtn').onclick = () => {
+  if (state !== 'game') return;
+  state = 'pause'; stopMusic();
+  showOverlay('pauseScreen');
+};
+
+// ---- Keyboard ---------------------------------
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') e.preventDefault();
+});
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+// ---- Touch Controls ---------------------------
+function attachBtn(id, downCb, upCb) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e=>{ e.preventDefault(); downCb(); el.classList.add('pressed'); }, {passive:false});
+  el.addEventListener('touchend',   e=>{ e.preventDefault(); upCb();   el.classList.remove('pressed'); }, {passive:false});
+  el.addEventListener('mousedown',  e=>{ downCb(); el.classList.add('pressed'); });
+  el.addEventListener('mouseup',    e=>{ upCb();   el.classList.remove('pressed'); });
+  el.addEventListener('mouseleave', e=>{ upCb();   el.classList.remove('pressed'); });
+}
+
+attachBtn('btnLeft',  ()=>touchLeft=true,  ()=>touchLeft=false);
+attachBtn('btnRight', ()=>touchRight=true, ()=>touchRight=false);
+attachBtn('jumpBtn',  ()=>touchJump=true,  ()=>touchJump=false);
+
+// ---- Drawing ----------------------------------
+const WORLD_COLORS = [
+  // World 0: Forest
+  { sky: ['#87CEEB','#d4f0d4'], ground: '#5a8a30', plat: '#6ca840', platLine: '#4a7020', enemy: '#444', flag: '#FF4422' },
+  // World 1: Factory
+  { sky: ['#2a2a3e','#1a1a2e'], ground: '#555566', plat: '#778', platLine: '#556', enemy: '#333', flag: '#FFaa00' },
+  // World 2: Crystal
+  { sky: ['#050520','#0a0a40'], ground: '#334477', plat: '#4455aa', platLine: '#2233aa', enemy: '#223', flag: '#00FFCC' },
+];
+
+function drawBackground(world) {
+  const W_colors = WORLD_COLORS[world] || WORLD_COLORS[0];
+  const L = LEVELS[currentLevel];
+  const gr = ctx.createLinearGradient(0,0,0,H);
+  const [c1,c2] = W_colors.sky;
+  gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0,0,W,H);
+
+  // parallax clouds/crystals
+  ctx.save();
+  ctx.globalAlpha = 0.15;
+  if (world === 0) {
+    for (let i=0;i<5;i++) {
+      const cx = ((i*200 - camX*0.3) % (W+200) + W+200) % (W+200) - 50;
+      ctx.fillStyle = 'white';
+      ctx.beginPath(); ctx.ellipse(cx, 80+i*30, 60+i*10, 25, 0,0,Math.PI*2); ctx.fill();
+    }
+  } else if (world === 2) {
+    ctx.globalAlpha = 0.1;
+    for (let i=0;i<8;i++) {
+      const cx = ((i*150 - camX*0.2) % (W+200) + W+200) % (W+200) - 30;
+      ctx.fillStyle = ['#88aaff','#aaffcc','#ffaacc'][i%3];
+      ctx.beginPath();
+      ctx.moveTo(cx, 50+i*20);
+      ctx.lineTo(cx-15, 120+i*20);
+      ctx.lineTo(cx+15, 120+i*20);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawPlatforms(world) {
+  const W_colors = WORLD_COLORS[world] || WORLD_COLORS[0];
+  for (const p of lvlPlatforms) {
+    const sx = p.x - camX, sy = p.y - camY;
+    if (sx > W+10 || sx+p.w < -10) continue;
+    ctx.fillStyle = W_colors.plat;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, p.w, p.h, 4);
+    ctx.fill();
+    ctx.fillStyle = W_colors.platLine;
+    ctx.fillRect(sx, sy, p.w, 4);
+    // moving indicator
+    if (p.moveX || p.moveY) {
+      ctx.fillStyle = 'rgba(255,255,100,0.3)';
+      ctx.fillRect(sx, sy, p.w, p.h);
+    }
+  }
+}
+
+function drawSpikes(world) {
+  for (const spk of lvlSpikes) {
+    const sx = spk.x - camX, sy = spk.y - camY;
+    if (sx > W+10 || sx+spk.w < -10) continue;
+    ctx.fillStyle = '#999';
+    const count = Math.floor(spk.w / 16);
+    for (let i=0;i<count;i++) {
+      ctx.beginPath();
+      ctx.moveTo(sx + i*16, sy + spk.h);
+      ctx.lineTo(sx + i*16 + 8, sy);
+      ctx.lineTo(sx + i*16 + 16, sy + spk.h);
+      ctx.fill();
+    }
+  }
+}
+
+function drawSprings() {
+  for (const sp of lvlSprings) {
+    const sx = sp.x - camX, sy = sp.y - camY;
+    const bounce = sp.bouncing > 0 ? sp.bouncing : 0;
+    if (sp.bouncing > 0) sp.bouncing -= 0.02;
+    ctx.fillStyle = '#888';
+    ctx.fillRect(sx, sy + sp.h*0.4, sp.w, sp.h*0.6);
+    ctx.fillStyle = '#FFD700';
+    const bh = sp.h * (0.4 + bounce * 0.3);
+    ctx.fillRect(sx + sp.w*0.2, sy, sp.w*0.6, bh);
+  }
+}
+
+function drawBoxes() {
+  for (const b of lvlBoxes) {
+    const sx = b.x - camX, sy = b.y - camY;
+    if (sx > W+10 || sx+b.w < -10) continue;
+    ctx.fillStyle = '#c8840a';
+    ctx.fillRect(sx, sy, b.w, b.h);
+    ctx.strokeStyle = '#8B5E0A'; ctx.lineWidth = 2;
+    ctx.strokeRect(sx+1, sy+1, b.w-2, b.h-2);
+    ctx.strokeStyle = '#8B5E0A'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx+b.w, sy+b.h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(sx+b.w, sy); ctx.lineTo(sx, sy+b.h); ctx.stroke();
+  }
+}
+
+function drawStars() {
+  const t = Date.now() / 500;
+  for (const s of lvlStars) {
+    if (s.collected) continue;
+    const sx = s.x - camX, sy = s.y - camY + Math.sin(s.anim + t)*4;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.fillStyle = '#FFD700';
+    ctx.shadowColor = '#FFD700'; ctx.shadowBlur = 12;
+    ctx.font = '20px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⭐', 0, 0);
+    ctx.restore();
+  }
+}
+
+function drawCheckpoints() {
+  for (const cp of lvlCheckpoints) {
+    const sx = cp.x - camX, sy = cp.y - camY;
+    ctx.fillStyle = cp.activated ? '#00FF88' : '#aaaaaa';
+    ctx.fillRect(sx + cp.w*0.4, sy, cp.w*0.2, cp.h);
+    ctx.fillStyle = cp.activated ? '#00FF88' : '#888';
+    ctx.beginPath();
+    ctx.moveTo(sx + cp.w*0.6, sy);
+    ctx.lineTo(sx + cp.w*0.6, sy + cp.h*0.5);
+    ctx.lineTo(sx + cp.w*1.2, sy + cp.h*0.25);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawFinish(world) {
+  const W_colors = WORLD_COLORS[world] || WORLD_COLORS[0];
+  const f = lvlFinish;
+  const sx = f.x - camX, sy = f.y - camY;
+  const t = Date.now() / 300;
+  ctx.fillStyle = W_colors.flag;
+  ctx.fillRect(sx + f.w*0.4, sy, f.w*0.1, f.h);
+  ctx.fillStyle = W_colors.flag;
+  ctx.beginPath();
+  ctx.moveTo(sx + f.w*0.5, sy + 2);
+  ctx.lineTo(sx + f.w*0.5 + Math.sin(t)*8 + f.w, sy + f.h*0.3);
+  ctx.lineTo(sx + f.w*0.5, sy + f.h*0.55);
+  ctx.closePath(); ctx.fill();
+  // glow
+  ctx.save();
+  ctx.globalAlpha = 0.3 + Math.sin(t)*0.2;
+  ctx.fillStyle = W_colors.flag;
+  ctx.beginPath(); ctx.arc(sx+f.w/2, sy+f.h/2, 25, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function drawEnemies(world) {
+  const t = Date.now() / 300;
+  for (const e of lvlEnemies) {
+    if (!e.alive) continue;
+    const sx = e.x - camX, sy = e.y - camY;
+    if (sx > W+20 || sx+e.w < -20) continue;
+    // Body
+    ctx.fillStyle = '#555';
+    ctx.fillRect(sx, sy, e.w, e.h);
+    // Eyes
+    ctx.fillStyle = '#FF0000';
+    ctx.fillRect(sx + (e.dir>0?e.w-10:2), sy+6, 6, 6);
+    ctx.fillStyle = 'white';
+    ctx.fillRect(sx + (e.dir>0?e.w-9:3), sy+7, 3, 3);
+    // Legs animation
+    ctx.fillStyle = '#333';
+    const leg = Math.sin(t + e.x)*4;
+    ctx.fillRect(sx+2, sy+e.h, 8, 4+leg);
+    ctx.fillRect(sx+e.w-10, sy+e.h, 8, 4-leg);
+  }
+}
+
+function drawPlayer() {
+  if (!player.alive) return;
+  const blink = player.invincible > 0 && Math.floor(player.invincible/6)%2===0;
+  if (blink) return;
+
+  const sx = player.x - camX, sy = player.y - camY;
+  const cx = sx + player.w/2, cy = sy + player.h/2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(player.rotation);
+  ctx.scale(player.squashX, player.squashY);
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(0, player.h/2 + 4, player.w/2, 5, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // Ball body
+  const r = player.w/2;
+  const grad = ctx.createRadialGradient(-r*0.3, -r*0.3, r*0.1, 0, 0, r);
+  grad.addColorStop(0, '#FF6644');
+  grad.addColorStop(0.5, '#EE1100');
+  grad.addColorStop(1, '#880000');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI*2);
+  ctx.fill();
+
+  // Shine
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(-r*0.25, -r*0.3, r*0.35, r*0.2, -0.5, 0, Math.PI*2);
+  ctx.fill();
+
+  // Eyes (face direction)
+  const eyeX = player.faceDir * r * 0.3;
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(eyeX, -r*0.2, r*0.2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(eyeX + player.faceDir*r*0.08, -r*0.2, r*0.1, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'white';
+  ctx.beginPath(); ctx.arc(eyeX + player.faceDir*r*0.06, -r*0.24, r*0.04, 0, Math.PI*2); ctx.fill();
+
+  ctx.restore();
+}
+
+// ---- Main Draw ---------------------------------
+function draw() {
+  if (state !== 'game' && state !== 'pause') return;
+  const world = LEVELS[currentLevel] ? LEVELS[currentLevel].world : 0;
+
+  ctx.clearRect(0,0,W,H);
+  drawBackground(world);
+
+  ctx.save();
+  ctx.translate(-camX, -camY);  // no — we use manual sx/sy offsets, so skip
+
+  // Draw everything with camX offsets handled per-object
+  ctx.restore();
+
+  drawPlatforms(world);
+  drawSpikes(world);
+  drawSprings();
+  drawBoxes();
+  drawCheckpoints();
+  drawStars();
+  drawFinish(world);
+  drawEnemies(world);
+  drawPlayer();
+}
+
+// ---- Game Loop --------------------------------
+function gameLoop(ts) {
+  const dt = Math.min(ts - lastTime, 50); // cap delta
+  lastTime = ts;
+
+  if (state === 'game') {
+    updatePlatforms(dt);
+    updatePlayer(dt);
+    updateBoxes(dt);
+    updateEnemies(dt);
+  }
+
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// ---- Init -------------------------------------
+showOverlay('startScreen');
+requestAnimationFrame(ts => { lastTime = ts; requestAnimationFrame(gameLoop); });
+</script>
+
+</body>
+</html>
